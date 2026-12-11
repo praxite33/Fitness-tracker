@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -57,12 +58,22 @@ fun TodayScreen(
             Header("IRON FROG", weekText + " · " + today.format(DateTimeFormatter.ofPattern("EEE, MMM d"))) {
                 IconButton(onClick = onProfile) { Icon(Icons.Filled.Person, "Baseline and profile", tint = Frog.Orange) }
             }
-            VSpace(10)
-            LinearProgressIndicator(
-                progress = { (week.coerceIn(0, data.planWeeks)).toFloat() / data.planWeeks },
-                modifier = Modifier.fillMaxWidth().height(10.dp),
-                color = Frog.Orange, trackColor = Frog.Surface2,
-            )
+            VSpace(14)
+            // One segment per week of the plan.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                (1..data.planWeeks).forEach { w ->
+                    Box(
+                        Modifier.weight(1f).height(8.dp).background(
+                            when {
+                                w < week -> androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Frog.OrangeHot, Frog.OrangeDeep))
+                                w == week -> androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Frog.Orange, Frog.Blue))
+                                else -> androidx.compose.ui.graphics.SolidColor(Frog.Surface2)
+                            },
+                            RoundedCornerShape(4.dp),
+                        )
+                    )
+                }
+            }
         }
 
         if (data.profile.startWeight.isBlank()) item {
@@ -75,17 +86,17 @@ fun TodayScreen(
         }
 
         item {
-            FrogCard {
-                SectionLabel("Today")
-                Text(plan.label, style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, color = Frog.Text)
+            HeroCard {
+                Text("TODAY", color = Frog.OrangeHot, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 2.sp)
+                Text(plan.label, style = androidx.compose.material3.MaterialTheme.typography.displayMedium, color = androidx.compose.ui.graphics.Color.White)
                 when {
                     active != null -> {
-                        Text("Workout in progress: ${active.routineName}", color = Frog.Muted)
+                        Text("Workout in progress: ${active.routineName}", color = Frog.BlueLight)
                         VSpace()
                         BigButton("Resume workout") { onStart(active.id) }
                     }
                     routine != null -> {
-                        Text("${routine.items.size} exercises · about ${routine.items.size * 9} min", color = Frog.Muted)
+                        Text("${routine.items.size} exercises · about ${routine.items.size * 9} min", color = Frog.BlueLight, fontWeight = FontWeight.SemiBold)
                         if (doneToday.isNotEmpty()) Text("Done today ✓", color = Frog.Good, fontWeight = FontWeight.Bold)
                         VSpace()
                         BigButton(if (doneToday.isEmpty()) "Start workout" else "Start again") {
@@ -119,8 +130,8 @@ fun TodayScreen(
                 val rhr = hs.summary.restingHr.lastOrNull()?.value
                 val sleep = hs.summary.sleepHours.lastOrNull()?.value
                 val steps = hs.summary.steps.lastOrNull { it.date == today }?.value
-                Stat("Resting HR", rhr?.let { "${it.toInt()} bpm" } ?: "–", Modifier.weight(1f))
-                Stat("Sleep", sleep?.let { "%d h %02d m".format(it.toInt(), ((it % 1) * 60).toInt()) } ?: "–", Modifier.weight(1f))
+                Stat("Resting HR", rhr?.let { "${it.toInt()}" } ?: "–", Modifier.weight(1f), unit = rhr?.let { "bpm" })
+                Stat("Sleep", sleep?.let { "%d:%02d".format(it.toInt(), ((it % 1) * 60).toInt()) } ?: "–", Modifier.weight(1f), unit = sleep?.let { "h" })
                 Stat("Steps", steps?.let { "%,d".format(it.toLong()) } ?: "–", Modifier.weight(1f))
             }
             if (hs.available && !hs.canRead) {
@@ -139,11 +150,11 @@ fun TodayScreen(
                     val done = data.workouts.any { it.date == day.toString() && it.finishedAt != null }
                     Row(
                         Modifier.fillMaxWidth().padding(vertical = 8.dp)
-                            .background(if (day == today) Frog.Surface2 else Frog.Surface, RoundedCornerShape(12.dp))
+                            .background(if (day == today) Frog.Surface2 else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(14.dp))
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()), color = Frog.Muted, modifier = Modifier.padding(end = 14.dp))
+                        Text(day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(), color = if (day == today) Frog.Orange else Frog.Muted, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.sp, modifier = Modifier.padding(end = 14.dp).width(40.dp))
                         Text(p.label, color = Frog.Text, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         if (done) Box { Icon(Icons.Filled.Check, "Done", tint = Frog.Good) }
                     }

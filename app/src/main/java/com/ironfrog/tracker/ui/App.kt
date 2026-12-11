@@ -1,5 +1,11 @@
 package com.ironfrog.tracker.ui
 
+import androidx.compose.ui.text.font.FontWeight
+
+import androidx.compose.ui.unit.sp
+
+import androidx.compose.ui.draw.shadow
+
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
@@ -128,9 +134,10 @@ fun IronFrogApp(repo: Repository, health: HealthManager, showPrivacy: Boolean) {
     }
 
     Scaffold(
-        containerColor = Frog.Bg,
+        modifier = Modifier.frogBackground(),
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         bottomBar = {
-            NavigationBar(containerColor = Frog.Surface) {
+            NavigationBar(containerColor = Frog.BgBottom, tonalElevation = 0.dp) {
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t,
@@ -182,12 +189,14 @@ fun Header(title: String, subtitle: String? = null, trailing: @Composable () -> 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Image(
             painterResource(R.drawable.frog_logo), contentDescription = null,
-            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)),
+            modifier = Modifier.size(56.dp)
+                .shadow(14.dp, RoundedCornerShape(16.dp), ambientColor = Frog.Orange, spotColor = Frog.Orange)
+                .clip(RoundedCornerShape(16.dp)),
         )
-        HSpace(12)
+        HSpace(14)
         Column(Modifier.weight(1f)) {
             Text(title, style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, color = Frog.Text)
-            if (subtitle != null) Text(subtitle, color = Frog.Muted)
+            if (subtitle != null) Text(subtitle.uppercase(), color = Frog.BlueLight, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         }
         trailing()
     }

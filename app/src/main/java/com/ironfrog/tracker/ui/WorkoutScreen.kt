@@ -1,5 +1,13 @@
 package com.ironfrog.tracker.ui
 
+import androidx.compose.foundation.layout.height
+
+import androidx.compose.ui.draw.shadow
+
+import androidx.compose.ui.draw.clip
+
+import androidx.compose.foundation.border
+
 import android.content.Context
 import android.os.VibrationEffect
 import android.os.VibratorManager
@@ -60,6 +68,7 @@ fun WorkoutScreen(repo: Repository, hs: HealthState, workoutId: String, onClose:
     val scope = rememberCoroutineScope()
 
     var restEnd by remember { mutableStateOf<Long?>(null) }
+    var restTotal by remember { mutableStateOf(90_000L) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var swapIndex by remember { mutableStateOf<Int?>(null) }
     var adding by remember { mutableStateOf(false) }
@@ -80,14 +89,17 @@ fun WorkoutScreen(repo: Repository, hs: HealthState, workoutId: String, onClose:
         wl.copy(exercises = wl.exercises.mapIndexed { j, e -> if (j == i) change(e) else e })
     }
 
-    Box(Modifier.fillMaxSize().background(Frog.Bg), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().frogBackground(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Close", tint = Frog.Muted) }
                 Column(Modifier.weight(1f)) {
-                    Text(w.routineName, style = MaterialTheme.typography.headlineMedium, color = Frog.Text)
+                    Text(w.routineName, style = MaterialTheme.typography.headlineLarge, color = Frog.Text)
                     val mins = ((now - w.startedAt) / 60000).coerceAtLeast(0)
-                    Text("$mins min · ${w.exercises.sumOf { e -> e.sets.count { it.done } }} sets done", color = Frog.Muted)
+                    Text(
+                        "IN PROGRESS · $mins MIN · ${w.exercises.sumOf { e -> e.sets.count { it.done } }} SETS DONE",
+                        color = Frog.BlueLight, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp,
+                    )
                 }
             }
             LazyColumn(
@@ -103,7 +115,7 @@ fun WorkoutScreen(repo: Repository, hs: HealthState, workoutId: String, onClose:
                         onSwap = { swapIndex = i },
                         onSet = { si, s ->
                             updateEx(i) { ex -> ex.copy(sets = ex.sets.mapIndexed { k, old -> if (k == si) s else old }) }
-                            if (s.done) restEnd = System.currentTimeMillis() + e.restSec * 1000L
+                            if (s.done) { restTotal = e.restSec * 1000L; restEnd = System.currentTimeMillis() + restTotal }
                         },
                         onAddSet = { updateEx(i) { ex -> ex.copy(sets = ex.sets + (ex.sets.lastOrNull()?.copy(done = false, doneAt = null) ?: SetLog())) } },
                         onRemoveSet = { updateEx(i) { ex -> ex.copy(sets = ex.sets.dropLast(1)) } },
@@ -120,16 +132,27 @@ fun WorkoutScreen(repo: Repository, hs: HealthState, workoutId: String, onClose:
                 }
             }
             restEnd?.let { end ->
-                val left = ((end - now) / 1000).coerceAtLeast(0)
-                Row(
-                    Modifier.fillMaxWidth().padding(12.dp).background(Frog.Surface2, RoundedCornerShape(20.dp)).padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Rest", color = Frog.Muted, fontSize = 18.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { restEnd = end - 15_000 }) { Text("−15", color = Frog.BlueLight, fontSize = 18.sp) }
-                    TextButton(onClick = { restEnd = end + 15_000 }) { Text("+15", color = Frog.BlueLight, fontSize = 18.sp) }
-                    Text("%d:%02d".format(left / 60, left % 60), color = Frog.Orange, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
-                    TextButton(onClick = { restEnd = null }) { Text("Skip", color = Frog.Muted) }
+                val leftMs = (end - now).coerceAtLeast(0)
+                val left = leftMs / 1000
+                HeroCard(Modifier.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("REST", color = Frog.OrangeHot, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 2.sp)
+                            Text("%d:%02d".format(left / 60, left % 60), style = MaterialTheme.typography.displayLarge, color = androidx.compose.ui.graphics.Color.White)
+                        }
+                        RestChip("−15") { restEnd = end - 15_000 }
+                        HSpace(8)
+                        RestChip("+15") { restEnd = end + 15_000; restTotal += 15_000 }
+                        HSpace(8)
+                        RestChip("Skip") { restEnd = null }
+                    }
+                    VSpace(10)
+                    Box(Modifier.fillMaxWidth().height(5.dp).background(androidx.compose.ui.graphics.Color(0x33FFFFFF), RoundedCornerShape(3.dp))) {
+                        Box(
+                            Modifier.fillMaxWidth((leftMs.toFloat() / restTotal.coerceAtLeast(1)).coerceIn(0f, 1f)).height(5.dp)
+                                .background(Frog.Orange, RoundedCornerShape(3.dp))
+                        )
+                    }
                 }
             }
         }
@@ -204,29 +227,68 @@ private fun ExerciseCard(
 }
 
 @Composable
+private fun RestChip(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(width = 60.dp, height = 48.dp)
+            .background(androidx.compose.ui.graphics.Color(0x22FFFFFF), RoundedCornerShape(14.dp))
+            .border(1.dp, androidx.compose.ui.graphics.Color(0x44FFFFFF), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+}
+
+/** A big, bold number box with its unit on the right, like "190 lb". */
+@Composable
+private fun SetField(value: String, unit: String, decimal: Boolean, modifier: Modifier, onChange: (String) -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    androidx.compose.foundation.text.BasicTextField(
+        value = value,
+        onValueChange = { v -> onChange(v.filter { it.isDigit() || (decimal && it == '.') }) },
+        singleLine = true,
+        textStyle = androidx.compose.ui.text.TextStyle(color = Frog.Text, fontSize = 24.sp, fontWeight = FontWeight.Black),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(Frog.Orange),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            keyboardType = if (decimal) androidx.compose.ui.text.input.KeyboardType.Decimal else androidx.compose.ui.text.input.KeyboardType.Number,
+        ),
+        modifier = modifier,
+        decorationBox = { inner ->
+            Row(
+                Modifier.fillMaxWidth().height(60.dp)
+                    .background(Frog.BgBottom.copy(alpha = 0.7f), shape)
+                    .border(1.dp, Frog.Muted.copy(alpha = 0.35f), shape)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) {
+                    if (value.isEmpty()) Text("–", color = Frog.Muted, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                    inner()
+                }
+                Text(unit, color = Frog.BlueLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        },
+    )
+}
+
+@Composable
 private fun SetRow(index: Int, s: SetLog, onChange: (SetLog) -> Unit) {
     var wText by remember(index, s.done) { mutableStateOf(if (s.weight == 0.0) "" else fmtNum(s.weight)) }
     var rText by remember(index, s.done) { mutableStateOf(if (s.reps == 0) "" else s.reps.toString()) }
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("${index + 1}", color = Frog.Muted, fontSize = 18.sp, modifier = Modifier.widthIn(min = 22.dp))
-        OutlinedTextField(
-            value = wText, singleLine = true, label = { Text("lb") },
-            onValueChange = { v -> wText = v.filter { it.isDigit() || it == '.' }; onChange(s.copy(weight = wText.toDoubleOrNull() ?: 0.0)) },
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
-            modifier = Modifier.weight(1.2f),
-        )
-        OutlinedTextField(
-            value = rText, singleLine = true, label = { Text("reps") },
-            onValueChange = { v -> rText = v.filter { it.isDigit() }; onChange(s.copy(reps = rText.toIntOrNull() ?: 0)) },
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-            modifier = Modifier.weight(1f),
-        )
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("${index + 1}", color = Frog.Muted, fontSize = 20.sp, fontWeight = FontWeight.Black, modifier = Modifier.widthIn(min = 22.dp))
+        SetField(wText, "lb", true, Modifier.weight(1.2f)) { wText = it; onChange(s.copy(weight = it.toDoubleOrNull() ?: 0.0)) }
+        SetField(rText, "reps", false, Modifier.weight(1f)) { rText = it; onChange(s.copy(reps = it.toIntOrNull() ?: 0)) }
+        val shape = RoundedCornerShape(18.dp)
         Box(
             Modifier.size(60.dp)
-                .background(if (s.done) Frog.Orange else Frog.Surface2, RoundedCornerShape(14.dp))
+                .then(if (s.done) Modifier.shadow(12.dp, shape, ambientColor = Frog.OrangeDeep, spotColor = Frog.OrangeDeep) else Modifier)
+                .clip(shape)
+                .then(
+                    if (s.done) Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Frog.OrangeHot, Frog.OrangeDeep)))
+                    else Modifier.border(2.dp, Frog.Muted.copy(alpha = 0.6f), shape)
+                )
                 .clickable { onChange(s.copy(done = !s.done, doneAt = if (!s.done) System.currentTimeMillis() else null)) },
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Filled.Check, "Set done", tint = if (s.done) Frog.OnOrange else Frog.Muted, modifier = Modifier.size(30.dp)) }
+        ) { Icon(Icons.Filled.Check, "Set done", tint = if (s.done) Frog.OnOrange else Frog.Muted.copy(alpha = 0.5f), modifier = Modifier.size(32.dp)) }
     }
 }
 

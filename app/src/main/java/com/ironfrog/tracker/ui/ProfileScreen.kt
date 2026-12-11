@@ -32,7 +32,7 @@ fun ProfileScreen(repo: Repository, onClose: () -> Unit) {
     val p = data.profile
     fun set(change: (Profile) -> Profile) = repo.update { it.copy(profile = change(it.profile)) }
 
-    Box(Modifier.fillMaxSize().background(Frog.Bg), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().frogBackground(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 760.dp)) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Done", tint = Frog.Muted) }

@@ -22,6 +22,17 @@ object Frog {
     val Muted = Color(0xFF8C98B8)
     val Good = Color(0xFF3DDC97)
     val Bad = Color(0xFFFF5C7A)
+
+    // Depth: the page fades from a blue-navy top to near-black, cards sit a step lighter.
+    val BgTop = Color(0xFF0F1A3A)
+    val BgBottom = Color(0xFF05080F)
+    val CardTop = Color(0xFF18234A)
+    val CardBottom = Color(0xFF111934)
+    val Edge = Color(0x332F7BFF)
+    val HeroTop = Color(0xFF1E4FD8)
+    val HeroBottom = Color(0xFF0B1A4A)
+    val OrangeHot = Color(0xFFFFA23A)
+    val OrangeDeep = Color(0xFFFF6A00)
 }
 
 private val scheme = darkColorScheme(
@@ -44,13 +55,15 @@ private val scheme = darkColorScheme(
 )
 
 private val type = Typography(
-    headlineLarge = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.ExtraBold),
-    headlineMedium = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.ExtraBold),
-    titleLarge = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+    displayLarge = TextStyle(fontSize = 56.sp, fontWeight = FontWeight.Black, letterSpacing = (-1.5).sp, lineHeight = 58.sp),
+    displayMedium = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp, lineHeight = 44.sp),
+    headlineLarge = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.8).sp),
+    headlineMedium = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.5).sp),
+    titleLarge = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.2).sp),
     titleMedium = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold),
     bodyLarge = TextStyle(fontSize = 17.sp),
     bodyMedium = TextStyle(fontSize = 15.sp),
-    labelLarge = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.ExtraBold),
+    labelLarge = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp),
 )
 
 @Composable

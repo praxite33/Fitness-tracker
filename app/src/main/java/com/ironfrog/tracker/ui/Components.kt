@@ -2,6 +2,12 @@ package com.ironfrog.tracker.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,52 +41,100 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Page background: a soft blue glow at the top fading to near-black. */
+fun Modifier.frogBackground(): Modifier = this.background(Brush.verticalGradient(listOf(Frog.BgTop, Frog.Bg, Frog.BgBottom)))
+
 @Composable
 fun FrogCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Frog.Surface),
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Frog.CardTop, Frog.CardBottom)))
+            .border(1.dp, Frog.Edge, shape)
+            .padding(20.dp),
+        content = content,
+    )
+}
+
+/** The big blue card for what matters most on a screen. */
+@Composable
+fun HeroCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(28.dp)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .shadow(22.dp, shape, ambientColor = Frog.Blue, spotColor = Frog.Blue)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(Frog.HeroTop, Frog.HeroBottom)))
     ) {
-        Column(Modifier.padding(18.dp), content = content)
+        // Orange glow in the corner gives the card depth.
+        Canvas(Modifier.matchParentSize()) {
+            drawCircle(
+                Brush.radialGradient(listOf(Frog.Orange.copy(alpha = 0.35f), Color.Transparent), center = Offset(size.width, 0f), radius = size.width * 0.7f),
+                radius = size.width * 0.7f, center = Offset(size.width, 0f),
+            )
+        }
+        Column(Modifier.border(1.dp, Color(0x33FFFFFF), shape).padding(22.dp), content = content)
     }
 }
 
 @Composable
 fun BigButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.fillMaxWidth().heightIn(min = 64.dp),
-        shape = RoundedCornerShape(18.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Frog.Orange, contentColor = Frog.OnOrange),
-    ) { Text(text.uppercase(), style = MaterialTheme.typography.labelLarge) }
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 66.dp)
+            .shadow(if (enabled) 16.dp else 0.dp, shape, ambientColor = Frog.OrangeDeep, spotColor = Frog.OrangeDeep),
+        shape = shape,
+        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Frog.OnOrange, disabledContainerColor = Frog.Surface2),
+    ) {
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 66.dp)
+                .background(if (enabled) Brush.verticalGradient(listOf(Frog.OrangeHot, Frog.OrangeDeep)) else Brush.verticalGradient(listOf(Frog.Surface2, Frog.Surface2))),
+            contentAlignment = Alignment.Center,
+        ) { Text(text.uppercase(), style = MaterialTheme.typography.labelLarge, color = if (enabled) Frog.OnOrange else Frog.Muted) }
+    }
 }
 
 @Composable
 fun SoftButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     FilledTonalButton(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 52.dp),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.heightIn(min = 54.dp).border(1.dp, Frog.Edge, RoundedCornerShape(18.dp)),
+        shape = RoundedCornerShape(18.dp),
         colors = ButtonDefaults.filledTonalButtonColors(containerColor = Frog.Surface2, contentColor = Frog.Orange),
     ) { Text(text, fontWeight = FontWeight.Bold) }
 }
 
 @Composable
 fun SectionLabel(text: String) {
-    Text(text.uppercase(), color = Frog.Orange, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 1.sp)
+    Text(text.uppercase(), color = Frog.Orange, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 2.sp)
 }
 
 @Composable
-fun Stat(label: String, value: String, modifier: Modifier = Modifier) {
+fun Stat(label: String, value: String, modifier: Modifier = Modifier, unit: String? = null) {
+    val shape = RoundedCornerShape(20.dp)
     Column(
         modifier
-            .background(Frog.Surface, RoundedCornerShape(18.dp))
-            .padding(14.dp)
+            .shadow(10.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Frog.CardTop, Frog.CardBottom)))
+            .border(1.dp, Frog.Edge, shape)
+            .padding(horizontal = 14.dp, vertical = 16.dp)
     ) {
-        Text(label, color = Frog.Muted, fontSize = 13.sp)
-        Text(value, color = Frog.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+        Text(label.uppercase(), color = Frog.Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        VSpace(4)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(value, color = Frog.Text, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.5).sp)
+            if (unit != null) Text(" $unit", color = Frog.BlueLight, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+        }
     }
 }
 
@@ -131,8 +185,10 @@ fun LineChart(values: List<Double>, modifier: Modifier = Modifier, color: Color 
                 val p = Offset(i * stepX, y(v))
                 if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
             }
-            drawPath(path, color, style = Stroke(width = 6f))
-            values.forEachIndexed { i, v -> drawCircle(color, 7f, Offset(i * stepX, y(v))) }
+            val area = Path().apply { addPath(path); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
+            drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = 0.35f), Color.Transparent)), style = Fill)
+            drawPath(path, color, style = Stroke(width = 7f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            values.forEachIndexed { i, v -> drawCircle(Frog.Bg, 9f, Offset(i * stepX, y(v))); drawCircle(color, 6f, Offset(i * stepX, y(v))) }
         }
         Text(fmtNum(if (invert) max else min), color = Frog.Muted, fontSize = 12.sp)
     }
@@ -151,7 +207,7 @@ fun BarChart(values: List<Pair<String, Double>>, modifier: Modifier = Modifier, 
                 Text(fmtNum(v / 1000.0) + "k", color = Frog.Muted, fontSize = 10.sp)
                 Box(
                     Modifier.fillMaxWidth().height((110 * (v / max)).coerceAtLeast(2.0).dp)
-                        .background(color, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                        .background(Brush.verticalGradient(listOf(Frog.BlueLight, color)), RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(label, color = Frog.Muted, fontSize = 11.sp)

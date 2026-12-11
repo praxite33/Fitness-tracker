@@ -131,7 +131,7 @@ fun RoutineEditor(repo: Repository, routineId: String, onClose: () -> Unit) {
     }
     fun editItem(i: Int, change: (RoutineItem) -> RoutineItem) = save { it.copy(items = it.items.mapIndexed { j, x -> if (j == i) change(x) else x }) }
 
-    Box(Modifier.fillMaxSize().background(Frog.Bg), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().frogBackground(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 760.dp)) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Done", tint = Frog.Muted) }
