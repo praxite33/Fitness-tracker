@@ -17,6 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -67,7 +70,7 @@ fun ProfileScreen(repo: Repository, onClose: () -> Unit) {
                         TextFieldRow("Days and times you can train", p.schedule) { v -> set { it.copy(schedule = v) } }
                         TextFieldRow("Injuries or limits", p.injuries) { v -> set { it.copy(injuries = v) } }
                         TextFieldRow("Notes", p.notes) { v -> set { it.copy(notes = v) } }
-                        var start by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(data.planStart) }
+                        var start by remember { mutableStateOf(data.planStart) }
                         TextFieldRow("Plan start (yyyy-mm-dd)", start) { v ->
                             start = v
                             if (runCatching { java.time.LocalDate.parse(v) }.isSuccess) repo.update { it.copy(planStart = v) }
