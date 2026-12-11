@@ -63,6 +63,16 @@ data class WorkoutLog(
     val exercises: List<ExerciseLog> = emptyList(),
     val notes: String = "",
     val sentToHealth: Boolean = false,
+    /** False until he taps Start; the clock runs from then. */
+    val started: Boolean = true,
+    val pausedAt: Long? = null,
+    val pausedMs: Long = 0,
+    /** The exercise shown in the one-at-a-time view. */
+    val current: Int = 0,
+    val restEndAt: Long? = null,
+    val restTotalMs: Long = 0,
+    /** Rest time left, kept while the workout is paused. */
+    val restLeftMs: Long? = null,
 )
 
 @Serializable

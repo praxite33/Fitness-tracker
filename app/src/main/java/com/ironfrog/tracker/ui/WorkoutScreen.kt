@@ -1,5 +1,12 @@
 package com.ironfrog.tracker.ui
 
+import androidx.compose.material.icons.filled.PlayArrow
+
+
+import androidx.compose.ui.graphics.Color
+
+import androidx.compose.ui.graphics.Brush
+
 import androidx.compose.foundation.layout.height
 
 import androidx.compose.ui.draw.shadow
@@ -67,20 +74,21 @@ fun WorkoutScreen(repo: Repository, hs: HealthState, workoutId: String, onClose:
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var restEnd by remember { mutableStateOf<Long?>(null) }
-    var restTotal by remember { mutableStateOf(90_000L) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var swapIndex by remember { mutableStateOf<Int?>(null) }
     var adding by remember { mutableStateOf(false) }
+    var choosingNext by remember { mutableStateOf(false) }
+    var editRest by remember { mutableStateOf(false) }
     var confirmFinish by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(restEnd) {
-        val end = restEnd ?: return@LaunchedEffect
-        while (true) {
+    val paused = w.pausedAt != null
+    // Ticks the workout clock and the rest timer while the workout runs.
+    LaunchedEffect(w.started, paused, w.restEndAt) {
+        while (w.started && !paused) {
             now = System.currentTimeMillis()
-            if (now >= end) { buzz(ctx); restEnd = null; break }
+            val end = repo.data.value.workouts.firstOrNull { it.id == workoutId }?.restEndAt
+            if (end != null && now >= end) { buzz(ctx); repo.clearRest(workoutId) }
             delay(250)
         }
     }
@@ -88,68 +96,185 @@ fun WorkoutScreen(repo: Repository, hs: HealthState, workoutId: String, onClose:
     fun updateEx(i: Int, change: (ExerciseLog) -> ExerciseLog) = repo.updateWorkout(workoutId) { wl ->
         wl.copy(exercises = wl.exercises.mapIndexed { j, e -> if (j == i) change(e) else e })
     }
+    fun goTo(i: Int) { choosingNext = false; repo.updateWorkout(workoutId) { it.copy(current = i) } }
+
+    val cur = w.current.coerceIn(0, (w.exercises.size - 1).coerceAtLeast(0))
+    val allDone = w.exercises.isNotEmpty() && w.exercises.all { e -> e.sets.all { it.done } }
+    val elapsed = if (!w.started) 0L else ((w.pausedAt ?: now) - w.startedAt - w.pausedMs).coerceAtLeast(0)
 
     Box(Modifier.fillMaxSize().frogBackground(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
+            // Top bar: close, name, clock, pause.
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Close", tint = Frog.Muted) }
                 Column(Modifier.weight(1f)) {
                     Text(w.routineName, style = MaterialTheme.typography.headlineLarge, color = Frog.Text)
-                    val mins = ((now - w.startedAt) / 60000).coerceAtLeast(0)
+                    val state = when { !w.started -> "READY"; paused -> "PAUSED"; else -> "IN PROGRESS" }
                     Text(
-                        "IN PROGRESS · $mins MIN · ${w.exercises.sumOf { e -> e.sets.count { it.done } }} SETS DONE",
-                        color = Frog.BlueLight, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp,
+                        "$state · ${clock(elapsed)} · ${w.exercises.sumOf { e -> e.sets.count { it.done } }} SETS DONE",
+                        color = if (paused) Frog.Orange else Frog.BlueLight, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp,
                     )
                 }
+                if (w.started) {
+                    val shape = RoundedCornerShape(18.dp)
+                    Box(
+                        Modifier.size(56.dp).clip(shape)
+                            .background(if (paused) Brush.verticalGradient(listOf(Frog.OrangeHot, Frog.OrangeDeep)) else Brush.verticalGradient(listOf(Frog.Surface2, Frog.Surface2)))
+                            .border(1.dp, Frog.Edge, shape)
+                            .clickable { if (paused) repo.resumeWorkout(workoutId) else repo.pauseWorkout(workoutId) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (paused) Icon(Icons.Filled.PlayArrow, "Resume", tint = Frog.OnOrange, modifier = Modifier.size(32.dp))
+                        else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            // Pause symbol: two bars.
+                            repeat(2) { Box(Modifier.size(width = 7.dp, height = 24.dp).background(Frog.Orange, RoundedCornerShape(2.dp))) }
+                        }
+                    }
+                }
             }
+            // One small bar per exercise: done, current, still to do. Tap to jump.
+            if (w.started && w.exercises.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    w.exercises.forEachIndexed { i, e ->
+                        val done = e.sets.all { it.done }
+                        Box(
+                            Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp))
+                                .background(
+                                    when {
+                                        i == cur && !choosingNext -> Brush.horizontalGradient(listOf(Frog.Orange, Frog.Blue))
+                                        done -> Brush.horizontalGradient(listOf(Frog.OrangeHot, Frog.OrangeDeep))
+                                        else -> Brush.horizontalGradient(listOf(Frog.Surface2, Frog.Surface2))
+                                    }
+                                )
+                                .clickable { goTo(i) }
+                        )
+                    }
+                }
+                VSpace(12)
+            }
+
             LazyColumn(
                 Modifier.weight(1f),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                items(w.exercises.size, key = { i -> "${w.exercises[i].exerciseId}-$i" }) { i ->
-                    val e = w.exercises[i]
-                    ExerciseCard(
-                        e = e,
-                        last = repo.lastLog(e.exerciseId, beforeWorkout = workoutId, d = data),
-                        onSwap = { swapIndex = i },
-                        onSet = { si, s ->
-                            updateEx(i) { ex -> ex.copy(sets = ex.sets.mapIndexed { k, old -> if (k == si) s else old }) }
-                            if (s.done) { restTotal = e.restSec * 1000L; restEnd = System.currentTimeMillis() + restTotal }
-                        },
-                        onAddSet = { updateEx(i) { ex -> ex.copy(sets = ex.sets + (ex.sets.lastOrNull()?.copy(done = false, doneAt = null) ?: SetLog())) } },
-                        onRemoveSet = { updateEx(i) { ex -> ex.copy(sets = ex.sets.dropLast(1)) } },
-                        onRemove = { repo.updateWorkout(workoutId) { wl -> wl.copy(exercises = wl.exercises.filterIndexed { j, _ -> j != i }) } },
-                    )
+                when {
+                    !w.started -> {
+                        item {
+                            HeroCard {
+                                Text("TODAY'S LINEUP", color = Frog.OrangeHot, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 2.sp)
+                                VSpace(6)
+                                if (w.exercises.isEmpty()) Text("Empty workout. Add exercises as you go.", color = Frog.BlueLight)
+                                w.exercises.forEachIndexed { i, e ->
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("${i + 1}", color = Frog.OrangeHot, fontWeight = FontWeight.Black, fontSize = 16.sp, modifier = Modifier.widthIn(min = 28.dp))
+                                        Text(e.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
+                                        Text("${e.sets.size} × ${e.targetReps}", color = Frog.BlueLight, fontSize = 14.sp)
+                                    }
+                                }
+                                VSpace(14)
+                                BigButton("Start workout") { repo.beginWorkout(workoutId) }
+                            }
+                        }
+                        item { SoftButton("Add exercise", Modifier.fillMaxWidth()) { adding = true } }
+                        item {
+                            TextButton(onClick = { confirmDiscard = true }, modifier = Modifier.fillMaxWidth()) { Text("Cancel this workout", color = Frog.Muted) }
+                        }
+                    }
+                    paused -> item {
+                        HeroCard {
+                            Text("PAUSED", color = Frog.OrangeHot, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 2.sp)
+                            Text(clock(elapsed), style = MaterialTheme.typography.displayLarge, color = Color.White)
+                            w.restLeftMs?.let { Text("Rest left: ${clock(it)}", color = Frog.BlueLight, fontWeight = FontWeight.SemiBold) }
+                            VSpace(14)
+                            BigButton("Resume") { repo.resumeWorkout(workoutId) }
+                        }
+                    }
+                    choosingNext || w.exercises.isEmpty() -> {
+                        item {
+                            Text(if (allDone) "Every set is done" else "Pick your next exercise", style = MaterialTheme.typography.headlineMedium, color = Frog.Text)
+                        }
+                        val order = w.exercises.indices.sortedBy { i -> if (w.exercises[i].sets.all { it.done }) 1 else 0 }
+                        order.forEach { i ->
+                            val e = w.exercises[i]
+                            val done = e.sets.all { it.done }
+                            item(key = "next-$i") {
+                                FrogCard(Modifier.clickable { goTo(i) }) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(e.name, style = MaterialTheme.typography.titleLarge, color = if (done) Frog.Muted else Frog.Text)
+                                            Text(
+                                                if (done) "Done · ${e.sets.size} sets" else "${e.sets.count { it.done }} of ${e.sets.size} sets · ${e.targetReps} reps",
+                                                color = Frog.Muted, fontSize = 14.sp,
+                                            )
+                                        }
+                                        if (done) Icon(Icons.Filled.Check, "Done", tint = Frog.Good)
+                                        else Text("GO", color = Frog.Orange, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+                                    }
+                                }
+                            }
+                        }
+                        item { SoftButton("Add a different exercise", Modifier.fillMaxWidth()) { adding = true } }
+                    }
+                    else -> item(key = "focus-$cur") {
+                        val e = w.exercises[cur]
+                        ExerciseCard(
+                            e = e,
+                            position = "EXERCISE ${cur + 1} OF ${w.exercises.size}",
+                            last = repo.lastLog(e.exerciseId, beforeWorkout = workoutId, d = data),
+                            onSwap = { swapIndex = cur },
+                            onRest = { editRest = true },
+                            onSet = { si, s ->
+                                updateEx(cur) { ex -> ex.copy(sets = ex.sets.mapIndexed { k, old -> if (k == si) s else old }) }
+                                if (s.done) {
+                                    repo.startRest(workoutId, e.restSec * 1000L)
+                                    val nowDone = e.sets.mapIndexed { k, old -> if (k == si) s else old }.all { it.done }
+                                    if (nowDone) choosingNext = true
+                                }
+                            },
+                            onAddSet = { updateEx(cur) { ex -> ex.copy(sets = ex.sets + (ex.sets.lastOrNull()?.copy(done = false, doneAt = null) ?: SetLog())) } },
+                            onRemoveSet = { updateEx(cur) { ex -> ex.copy(sets = ex.sets.dropLast(1)) } },
+                            onRemove = {
+                                repo.updateWorkout(workoutId) { wl ->
+                                    wl.copy(exercises = wl.exercises.filterIndexed { j, _ -> j != cur }, current = (cur - 1).coerceAtLeast(0))
+                                }
+                                choosingNext = true
+                            },
+                        )
+                        VSpace(10)
+                        SoftButton("Choose another exercise", Modifier.fillMaxWidth()) { choosingNext = true }
+                    }
                 }
-                item { SoftButton("Add exercise", Modifier.fillMaxWidth()) { adding = true } }
-                item {
-                    BigButton("Finish workout") { confirmFinish = true }
+                if (w.started && !paused) item {
+                    VSpace(6)
+                    BigButton(if (allDone) "Finish workout" else "I'm a little bitch") { confirmFinish = true }
                     VSpace(8)
                     TextButton(onClick = { confirmDiscard = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("Discard workout", color = Frog.Bad)
                     }
                 }
             }
-            restEnd?.let { end ->
-                val leftMs = (end - now).coerceAtLeast(0)
-                val left = leftMs / 1000
+
+            // Rest timer: starts by itself when a set is checked off.
+            val restEnd = w.restEndAt
+            if (w.started && !paused && restEnd != null) {
+                val leftMs = (restEnd - now).coerceAtLeast(0)
                 HeroCard(Modifier.padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("REST", color = Frog.OrangeHot, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 2.sp)
-                            Text("%d:%02d".format(left / 60, left % 60), style = MaterialTheme.typography.displayLarge, color = androidx.compose.ui.graphics.Color.White)
+                            Text(clock(leftMs + 999), style = MaterialTheme.typography.displayLarge, color = Color.White)
                         }
-                        RestChip("−15") { restEnd = end - 15_000 }
+                        RestChip("−15") { repo.adjustRest(workoutId, -15_000) }
                         HSpace(8)
-                        RestChip("+15") { restEnd = end + 15_000; restTotal += 15_000 }
+                        RestChip("+15") { repo.adjustRest(workoutId, 15_000) }
                         HSpace(8)
-                        RestChip("Skip") { restEnd = null }
+                        RestChip("Skip") { repo.clearRest(workoutId) }
                     }
                     VSpace(10)
-                    Box(Modifier.fillMaxWidth().height(5.dp).background(androidx.compose.ui.graphics.Color(0x33FFFFFF), RoundedCornerShape(3.dp))) {
+                    Box(Modifier.fillMaxWidth().height(5.dp).background(Color(0x33FFFFFF), RoundedCornerShape(3.dp))) {
                         Box(
-                            Modifier.fillMaxWidth((leftMs.toFloat() / restTotal.coerceAtLeast(1)).coerceIn(0f, 1f)).height(5.dp)
+                            Modifier.fillMaxWidth((leftMs.toFloat() / w.restTotalMs.coerceAtLeast(1)).coerceIn(0f, 1f)).height(5.dp)
                                 .background(Frog.Orange, RoundedCornerShape(3.dp))
                         )
                     }
@@ -169,12 +294,36 @@ fun WorkoutScreen(repo: Repository, hs: HealthState, workoutId: String, onClose:
     }
     if (adding) ExercisePicker(repo, data, title = "Add exercise", onDismiss = { adding = false }) { ex ->
         adding = false
-        repo.updateWorkout(workoutId) { wl -> wl.copy(exercises = wl.exercises + repo.buildLog(ex, 3, "8-10", 90, data)) }
+        val newIndex = w.exercises.size
+        repo.updateWorkout(workoutId) { wl ->
+            wl.copy(exercises = wl.exercises + repo.buildLog(ex, 3, "8-10", 90, data), current = if (wl.started) newIndex else wl.current)
+        }
+        if (w.started) choosingNext = false
+    }
+    if (editRest) {
+        val e = w.exercises.getOrNull(cur)
+        var text by remember { mutableStateOf(e?.restSec?.toString() ?: "90") }
+        AlertDialog(
+            onDismissRequest = { editRest = false },
+            title = { Text("Rest for ${e?.name ?: "this exercise"}") },
+            text = { NumberField("Seconds", text, decimal = false) { text = it } },
+            confirmButton = {
+                TextButton(onClick = {
+                    editRest = false
+                    text.toIntOrNull()?.takeIf { it in 5..900 }?.let { sec -> updateEx(cur) { it.copy(restSec = sec) } }
+                }) { Text("Save", color = Frog.Orange, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { editRest = false }) { Text("Cancel") } },
+        )
     }
     if (confirmFinish) AlertDialog(
         onDismissRequest = { confirmFinish = false },
-        title = { Text("Finish workout?") },
-        text = { Text(if (hs.canWrite) "It will also be sent to Samsung Health through Health Connect." else "Connect Samsung Health in the Watch tab to send workouts there too.") },
+        title = { Text(if (allDone) "Finish workout?" else "Quit with sets left?") },
+        text = {
+            val left = w.exercises.sumOf { e -> e.sets.count { !it.done } }
+            val health = if (hs.canWrite) "It will also be sent to Samsung Health through Health Connect." else "Connect Samsung Health in the Watch tab to send workouts there too."
+            Text((if (allDone) "" else "$left sets aren't checked off. Only the checked sets are saved. ") + health)
+        },
         confirmButton = {
             TextButton(onClick = {
                 confirmFinish = false
@@ -196,18 +345,24 @@ fun WorkoutScreen(repo: Repository, hs: HealthState, workoutId: String, onClose:
         confirmButton = { TextButton(onClick = { confirmDiscard = false; repo.discardWorkout(workoutId); onClose() }) { Text("Discard", color = Frog.Bad) } },
         dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Cancel") } },
     )
-    message?.let { m -> AlertDialog(onDismissRequest = { message = null }, confirmButton = { TextButton(onClick = { message = null }) { Text("OK") } }, text = { Text(m) }) }
+}
+
+private fun clock(ms: Long): String {
+    val t = ms / 1000
+    return if (t >= 3600) "%d:%02d:%02d".format(t / 3600, (t / 60) % 60, t % 60) else "%d:%02d".format(t / 60, t % 60)
 }
 
 @Composable
 private fun ExerciseCard(
-    e: ExerciseLog, last: ExerciseLog?,
-    onSwap: () -> Unit, onSet: (Int, SetLog) -> Unit, onAddSet: () -> Unit, onRemoveSet: () -> Unit, onRemove: () -> Unit,
+    e: ExerciseLog, position: String, last: ExerciseLog?,
+    onSwap: () -> Unit, onRest: () -> Unit, onSet: (Int, SetLog) -> Unit, onAddSet: () -> Unit, onRemoveSet: () -> Unit, onRemove: () -> Unit,
 ) {
     FrogCard {
+        Text(position, color = Frog.Orange, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 2.sp)
+        VSpace(4)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(e.name, style = MaterialTheme.typography.titleLarge, color = Frog.Text)
+                Text(e.name, style = MaterialTheme.typography.headlineMedium, color = Frog.Text)
                 val lastDone = last?.sets?.filter { it.done }.orEmpty()
                 val hint = if (lastDone.isEmpty()) "First time" else "Last time: " + lastDone.joinToString("  ") { "${fmtNum(it.weight)}×${it.reps}" }
                 Text(hint, color = Frog.Muted, fontSize = 14.sp)
@@ -219,6 +374,7 @@ private fun ExerciseCard(
         e.sets.forEachIndexed { si, s -> SetRow(si, s) { onSet(si, it) } }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onAddSet) { Text("+ Set", color = Frog.BlueLight, fontSize = 16.sp) }
+            TextButton(onClick = onRest) { Text("Rest " + "%d:%02d".format(e.restSec / 60, e.restSec % 60), color = Frog.BlueLight, fontSize = 16.sp) }
             if (e.sets.size > 1) TextButton(onClick = onRemoveSet) { Text("− Set", color = Frog.Muted, fontSize = 16.sp) }
             Box(Modifier.weight(1f))
             TextButton(onClick = onRemove) { Text("Remove", color = Frog.Muted) }

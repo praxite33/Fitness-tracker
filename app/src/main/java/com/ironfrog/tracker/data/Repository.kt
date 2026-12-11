@@ -83,7 +83,7 @@ class Repository(private val context: Context) {
         } ?: emptyList()
         val w = WorkoutLog(
             id = id, date = LocalDate.now().toString(), routineId = routineId,
-            routineName = name, startedAt = System.currentTimeMillis(), exercises = logs,
+            routineName = name, startedAt = System.currentTimeMillis(), exercises = logs, started = false,
         )
         update { it.copy(workouts = it.workouts + w, activeWorkoutId = id) }
         return id
@@ -103,9 +103,38 @@ class Repository(private val context: Context) {
         d.copy(workouts = d.workouts.map { if (it.id == id) change(it) else it })
     }
 
+    /** Start the clock. */
+    fun beginWorkout(id: String) = updateWorkout(id) { it.copy(started = true, startedAt = System.currentTimeMillis(), pausedAt = null, pausedMs = 0) }
+
+    /** Freeze the workout clock and any rest timer. */
+    fun pauseWorkout(id: String) = updateWorkout(id) { w ->
+        if (w.pausedAt != null) w else {
+            val now = System.currentTimeMillis()
+            w.copy(pausedAt = now, restLeftMs = w.restEndAt?.let { (it - now).coerceAtLeast(0) }, restEndAt = null)
+        }
+    }
+
+    fun resumeWorkout(id: String) = updateWorkout(id) { w ->
+        val p = w.pausedAt ?: return@updateWorkout w
+        val now = System.currentTimeMillis()
+        w.copy(pausedAt = null, pausedMs = w.pausedMs + (now - p), restEndAt = w.restLeftMs?.let { now + it }, restLeftMs = null)
+    }
+
+    fun startRest(id: String, ms: Long) = updateWorkout(id) { w ->
+        val now = System.currentTimeMillis()
+        w.copy(restEndAt = now + ms, restTotalMs = ms, restLeftMs = null)
+    }
+
+    fun adjustRest(id: String, deltaMs: Long) = updateWorkout(id) { w ->
+        val end = w.restEndAt ?: return@updateWorkout w
+        w.copy(restEndAt = end + deltaMs, restTotalMs = (w.restTotalMs + deltaMs.coerceAtLeast(0)))
+    }
+
+    fun clearRest(id: String) = updateWorkout(id) { it.copy(restEndAt = null, restLeftMs = null) }
+
     fun finishWorkout(id: String) = update { d ->
         d.copy(
-            workouts = d.workouts.map { if (it.id == id) it.copy(finishedAt = System.currentTimeMillis()) else it },
+            workouts = d.workouts.map { if (it.id == id) it.copy(finishedAt = System.currentTimeMillis(), started = true, pausedAt = null, restEndAt = null, restLeftMs = null) else it },
             activeWorkoutId = null,
         )
     }
