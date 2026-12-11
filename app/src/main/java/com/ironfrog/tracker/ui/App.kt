@@ -1,0 +1,194 @@
+package com.ironfrog.tracker.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.health.connect.client.PermissionController
+import com.ironfrog.tracker.R
+import com.ironfrog.tracker.data.Repository
+import com.ironfrog.tracker.health.HealthManager
+import com.ironfrog.tracker.health.WatchSummary
+import kotlinx.coroutines.launch
+
+enum class Tab(val label: String, val icon: ImageVector) {
+    Today("Today", Icons.Filled.Home),
+    Routines("Routines", Icons.AutoMirrored.Filled.List),
+    Progress("Progress", Icons.Filled.Star),
+    Body("Body", Icons.Filled.Person),
+    Watch("Watch", Icons.Filled.Favorite),
+}
+
+sealed interface Overlay {
+    data class Workout(val id: String) : Overlay
+    data class EditRoutine(val id: String) : Overlay
+    data object Profile : Overlay
+}
+
+/** Health Connect state shared by the screens. */
+class HealthState(val manager: HealthManager) {
+    var granted by mutableStateOf<Set<String>>(emptySet())
+    var summary by mutableStateOf(WatchSummary())
+    var loading by mutableStateOf(false)
+    var error by mutableStateOf<String?>(null)
+    val available: Boolean get() = manager.available
+    val canRead: Boolean get() = granted.any { it in manager.readPermissions }
+    val canWrite: Boolean get() = manager.writePermissions.all { it in granted }
+
+    suspend fun refresh() {
+        if (!available) return
+        loading = true
+        error = null
+        runCatching {
+            granted = manager.granted()
+            if (canRead) summary = manager.readSummary()
+        }.onFailure { error = it.message }
+        loading = false
+    }
+}
+
+@Composable
+fun IronFrogApp(repo: Repository, health: HealthManager, showPrivacy: Boolean) {
+    val data by repo.data.collectAsState()
+    var tab by remember { mutableStateOf(Tab.Today) }
+    var overlay by remember { mutableStateOf<Overlay?>(null) }
+    var privacy by remember { mutableStateOf(showPrivacy) }
+    val hs = remember { HealthState(health) }
+    val scope = rememberCoroutineScope()
+
+    val permLauncher = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) {
+        scope.launch { hs.refresh() }
+    }
+    val askHealth: () -> Unit = { permLauncher.launch(health.allPermissions) }
+
+    LaunchedEffect(Unit) { hs.refresh() }
+
+    BackHandler(enabled = overlay != null) { overlay = null }
+
+    if (privacy) {
+        AlertDialog(
+            onDismissRequest = { privacy = false },
+            confirmButton = { TextButton(onClick = { privacy = false }) { Text("OK") } },
+            title = { Text("How Iron Frog uses your health data") },
+            text = {
+                Text(
+                    "Iron Frog reads your workouts, heart rate, resting heart rate, sleep, steps, distance and weight " +
+                        "from Health Connect to show your progress. It writes your lifting workouts and bodyweight back " +
+                        "so Samsung Health can show them. Everything stays on this phone. Nothing is sent anywhere else."
+                )
+            },
+        )
+    }
+
+    when (val o = overlay) {
+        is Overlay.Workout -> { WorkoutScreen(repo, hs, o.id, onClose = { overlay = null }); return }
+        is Overlay.EditRoutine -> { RoutineEditor(repo, o.id, onClose = { overlay = null }); return }
+        Overlay.Profile -> { ProfileScreen(repo, onClose = { overlay = null }); return }
+        null -> Unit
+    }
+
+    Scaffold(
+        containerColor = Frog.Bg,
+        bottomBar = {
+            NavigationBar(containerColor = Frog.Surface) {
+                Tab.entries.forEach { t ->
+                    NavigationBarItem(
+                        selected = tab == t,
+                        onClick = { tab = t },
+                        icon = { Icon(t.icon, contentDescription = t.label) },
+                        label = { Text(t.label) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Frog.OnOrange,
+                            indicatorColor = Frog.Orange,
+                            selectedTextColor = Frog.Orange,
+                            unselectedIconColor = Frog.Muted,
+                            unselectedTextColor = Frog.Muted,
+                        ),
+                    )
+                }
+            }
+        },
+    ) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.TopCenter) {
+            // Keeps the layout readable on the Fold's wide inner screen.
+            Box(Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
+                when (tab) {
+                    Tab.Today -> TodayScreen(repo, hs, data,
+                        onStart = { id -> overlay = Overlay.Workout(id) },
+                        onProfile = { overlay = Overlay.Profile },
+                        onConnect = askHealth)
+                    Tab.Routines -> RoutinesScreen(repo, data, onEdit = { overlay = Overlay.EditRoutine(it) })
+                    Tab.Progress -> ProgressScreen(repo, hs, data)
+                    Tab.Body -> BodyScreen(repo, hs, data, onConnect = askHealth)
+                    Tab.Watch -> WatchScreen(hs, onConnect = askHealth, onRefresh = { scope.launch { hs.refresh() } })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ScreenList(content: LazyListScope.() -> Unit) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        content = content,
+    )
+}
+
+@Composable
+fun Header(title: String, subtitle: String? = null, trailing: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Image(
+            painterResource(R.drawable.frog_logo), contentDescription = null,
+            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)),
+        )
+        HSpace(12)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, color = Frog.Text)
+            if (subtitle != null) Text(subtitle, color = Frog.Muted)
+        }
+        trailing()
+    }
+}
