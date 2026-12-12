@@ -71,7 +71,7 @@ fun ProfileScreen(repo: Repository, onClose: () -> Unit) {
                         TextFieldRow("Injuries or limits", p.injuries) { v -> set { it.copy(injuries = v) } }
                         TextFieldRow("Notes", p.notes) { v -> set { it.copy(notes = v) } }
                         var start by remember { mutableStateOf(data.planStart) }
-                        TextFieldRow("Plan start (yyyy-mm-dd)", start) { v ->
+                        TextFieldRow("Start date (yyyy-mm-dd)", start) { v ->
                             start = v
                             if (runCatching { java.time.LocalDate.parse(v) }.isSuccess) repo.update { it.copy(planStart = v) }
                         }

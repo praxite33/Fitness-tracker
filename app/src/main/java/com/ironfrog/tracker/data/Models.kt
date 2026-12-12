@@ -26,7 +26,7 @@ data class Routine(
     val items: List<RoutineItem> = emptyList(),
 )
 
-/** What a weekday holds in the 8-week plan: a routine, a cardio session, or rest. */
+/** What a weekday holds in the weekly plan: a routine, a cardio session, or rest. */
 @Serializable
 data class DayPlan(
     val routineId: String? = null,

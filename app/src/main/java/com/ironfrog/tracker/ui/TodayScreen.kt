@@ -48,9 +48,8 @@ fun TodayScreen(
     var picking by remember { mutableStateOf(false) }
 
     val weekText = when {
-        week == 0 -> "Plan starts " + repo.planStart(data).format(DateTimeFormatter.ofPattern("EEE, MMM d"))
-        week > data.planWeeks -> "8-week plan complete"
-        else -> "Week $week of ${data.planWeeks}"
+        week == 0 -> "Starts " + repo.planStart(data).format(DateTimeFormatter.ofPattern("EEE, MMM d"))
+        else -> "Week $week"
     }
 
     ScreenList {
@@ -59,14 +58,17 @@ fun TodayScreen(
                 IconButton(onClick = onProfile) { Icon(Icons.Filled.Person, "Baseline and profile", tint = Frog.Orange) }
             }
             VSpace(14)
-            // One segment per week of the plan.
+            // One segment per day of this week: trained days fill in orange.
+            val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                (1..data.planWeeks).forEach { w ->
+                (0..6).forEach { i ->
+                    val day = weekStart.plusDays(i.toLong())
+                    val trained = data.workouts.any { it.date == day.toString() && it.finishedAt != null }
                     Box(
                         Modifier.weight(1f).height(8.dp).background(
                             when {
-                                w < week -> androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Frog.OrangeHot, Frog.OrangeDeep))
-                                w == week -> androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Frog.Orange, Frog.Blue))
+                                trained -> androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Frog.OrangeHot, Frog.OrangeDeep))
+                                day == today -> androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Frog.Orange, Frog.Blue))
                                 else -> androidx.compose.ui.graphics.SolidColor(Frog.Surface2)
                             },
                             RoundedCornerShape(4.dp),
@@ -79,7 +81,7 @@ fun TodayScreen(
         if (data.profile.startWeight.isBlank()) item {
             FrogCard {
                 SectionLabel("Baseline")
-                Text("Add your starting numbers so we can measure the 8 weeks.", color = Frog.Text)
+                Text("Add your starting numbers so you can see how far you've come.", color = Frog.Text)
                 VSpace()
                 SoftButton("Add baseline", Modifier.fillMaxWidth(), onClick = onProfile)
             }

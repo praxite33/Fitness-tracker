@@ -70,9 +70,10 @@ fun ProgressScreen(repo: Repository, hs: HealthState, data: AppData) {
 
         item {
             FrogCard {
-                SectionLabel("Weekly lifting volume (lb × reps)")
+                SectionLabel("Weekly lifting volume, last 8 weeks (lb × reps)")
                 val start = repo.planStart(data)
-                val weeks = (1..data.planWeeks).map { wk ->
+                val thisWeek = repo.planWeek(LocalDate.now(), data)
+                val weeks = ((thisWeek - 7).coerceAtLeast(1)..thisWeek.coerceAtLeast(1)).map { wk ->
                     val from = start.plusWeeks((wk - 1).toLong()); val to = from.plusWeeks(1)
                     val vol = finished.filter { val d = LocalDate.parse(it.date); !d.isBefore(from) && d.isBefore(to) }
                         .sumOf { w -> w.exercises.sumOf { e -> e.sets.filter { it.done }.sumOf { it.weight * it.reps } } }
@@ -119,6 +120,6 @@ fun ProgressScreen(repo: Repository, hs: HealthState, data: AppData) {
                 }
             }
         }
-        item { VSpace(4); Text("Plan day ${ChronoUnit.DAYS.between(repo.planStart(data), LocalDate.now()).coerceAtLeast(0) + 1} of ${data.planWeeks * 7}", color = Frog.Muted, modifier = Modifier.fillMaxWidth()) }
+        item { VSpace(4); Text("Day ${ChronoUnit.DAYS.between(repo.planStart(data), LocalDate.now()).coerceAtLeast(0) + 1} since you started", color = Frog.Muted, modifier = Modifier.fillMaxWidth()) }
     }
 }

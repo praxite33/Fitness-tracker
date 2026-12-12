@@ -51,7 +51,7 @@ class Repository(private val context: Context) {
     // ---- plan helpers ----
     fun planStart(d: AppData = _data.value): LocalDate = LocalDate.parse(d.planStart)
 
-    /** 1-based week of the plan, 0 before it starts, > planWeeks after it ends. */
+    /** 1-based week since the start date, 0 before it. */
     fun planWeek(today: LocalDate = LocalDate.now(), d: AppData = _data.value): Int {
         val days = ChronoUnit.DAYS.between(planStart(d), today)
         return if (days < 0) 0 else (days / 7 + 1).toInt()
