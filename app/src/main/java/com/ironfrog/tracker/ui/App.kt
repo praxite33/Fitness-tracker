@@ -250,4 +250,3 @@ private fun FitText(text: String, color: androidx.compose.ui.graphics.Color, mod
     )
 }
 
-private fun Modifier.navigationBarsPadding(): Modifier = this.navigationBarsPadding()
