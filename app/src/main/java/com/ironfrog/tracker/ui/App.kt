@@ -6,6 +6,11 @@ import androidx.compose.ui.unit.sp
 
 import androidx.compose.ui.draw.shadow
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.draw.drawWithContent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
@@ -30,9 +35,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -145,23 +147,7 @@ fun IronFrogApp(repo: Repository, health: HealthManager, showPrivacy: Boolean) {
         modifier = Modifier.frogBackground(),
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         bottomBar = {
-            NavigationBar(containerColor = Frog.BgBottom, tonalElevation = 0.dp) {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t,
-                        onClick = { tab = t },
-                        icon = { Icon(t.icon, contentDescription = t.label) },
-                        label = { Text(t.label) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Frog.OnOrange,
-                            indicatorColor = Frog.Orange,
-                            selectedTextColor = Frog.Orange,
-                            unselectedIconColor = Frog.Muted,
-                            unselectedTextColor = Frog.Muted,
-                        ),
-                    )
-                }
-            }
+            FrogTabBar(tab) { tab = it }
         },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.TopCenter) {
@@ -210,3 +196,58 @@ fun Header(title: String, subtitle: String? = null, trailing: @Composable () -> 
         trailing()
     }
 }
+
+/** Bottom tabs. Each label stays on one line and shrinks a little if a narrow screen needs it. */
+@Composable
+private fun FrogTabBar(selected: Tab, onSelect: (Tab) -> Unit) {
+    androidx.compose.foundation.layout.Column(
+        Modifier.fillMaxWidth()
+            .background(Frog.BgBottom)
+            .navigationBarsPadding()
+    ) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Frog.Edge))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
+            Tab.entries.forEach { t ->
+                val on = t == selected
+                Column(
+                    Modifier.weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onSelect(t) }
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier.size(width = 52.dp, height = 30.dp)
+                            .clip(RoundedCornerShape(15.dp))
+                            .background(if (on) Frog.Orange else androidx.compose.ui.graphics.Color.Transparent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(t.icon, contentDescription = t.label, tint = if (on) Frog.OnOrange else Frog.Muted, modifier = Modifier.size(22.dp))
+                    }
+                    FitText(t.label, if (on) Frog.Orange else Frog.Muted, Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FitText(text: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    var size by remember(text) { mutableStateOf(12f) }
+    var ready by remember(text) { mutableStateOf(false) }
+    Text(
+        text,
+        color = color,
+        fontSize = size.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.sp,
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier.drawWithContent { if (ready) drawContent() },
+        onTextLayout = { r ->
+            if (r.didOverflowWidth && size > 8f) size -= 0.5f else ready = true
+        },
+    )
+}
+
+private fun Modifier.navigationBarsPadding(): Modifier = this.navigationBarsPadding()
