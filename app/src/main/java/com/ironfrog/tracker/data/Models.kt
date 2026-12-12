@@ -122,4 +122,40 @@ data class AppData(
     val photos: List<PhotoEntry> = emptyList(),
     val profile: Profile = Profile(),
     val seeded: Boolean = false,
+    val bagPresets: List<BagPreset> = DefaultBagPresets,
+    val bagSessions: List<BagSession> = emptyList(),
+    val lastBagPresetId: String? = null,
+)
+
+/** A saved heavy bag timer: rounds of work with rest between. */
+@Serializable
+data class BagPreset(
+    val id: String,
+    val name: String,
+    val rounds: Int,
+    val roundSec: Int,
+    val restSec: Int,
+    val warnSec: Int = 10,
+    val prepSec: Int = 10,
+)
+
+val DefaultBagPresets = listOf(
+    BagPreset("bag-builder", "Bag builder", 6, 120, 60),
+    BagPreset("boxing", "Boxing", 6, 180, 60),
+    BagPreset("mma", "MMA", 5, 300, 60),
+    BagPreset("sprint", "Sprint", 8, 30, 30, warnSec = 5),
+)
+
+@Serializable
+data class BagSession(
+    val id: String,
+    val date: String,
+    val presetName: String,
+    val roundsDone: Int,
+    val roundsPlanned: Int,
+    val roundSec: Int,
+    val restSec: Int,
+    val startedAt: Long,
+    val finishedAt: Long,
+    val sentToHealth: Boolean = false,
 )

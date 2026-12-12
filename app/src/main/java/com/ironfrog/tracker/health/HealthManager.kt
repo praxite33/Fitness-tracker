@@ -180,6 +180,27 @@ class HealthManager(private val context: Context) {
         Unit
     }
 
+    suspend fun writeBoxing(s: com.ironfrog.tracker.data.BagSession): Result<Unit> = runCatching {
+        val start = Instant.ofEpochMilli(s.startedAt)
+        val end = Instant.ofEpochMilli(s.finishedAt)
+        client.insertRecords(listOf(
+            ExerciseSessionRecord(
+                startTime = start,
+                startZoneOffset = zone.rules.getOffset(start),
+                endTime = end,
+                endZoneOffset = zone.rules.getOffset(end),
+                metadata = Metadata.manualEntry(clientRecordId = "ironfrog-bag-" + s.id),
+                exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_BOXING,
+                title = "Iron Frog: heavy bag",
+                notes = "${s.presetName}: ${s.roundsDone} of ${s.roundsPlanned} rounds, ${s.roundSec / 60}:%02d work, ${s.restSec}s rest".format(s.roundSec % 60),
+            )
+        ))
+        Unit
+    }
+
+    /** True when Iron Frog may write workouts to Health Connect. */
+    suspend fun canWrite(): Boolean = runCatching { writePermissions.all { it in granted() } }.getOrDefault(false)
+
     suspend fun writeWeight(date: LocalDate, pounds: Double): Result<Unit> = runCatching {
         val time = date.atTime(8, 0).atZone(zone).toInstant()
         client.insertRecords(listOf(

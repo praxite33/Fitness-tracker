@@ -143,6 +143,19 @@ class Repository(private val context: Context) {
         d.copy(workouts = d.workouts.filterNot { it.id == id }, activeWorkoutId = null)
     }
 
+    fun saveBagPreset(p: BagPreset) = update { d ->
+        val exists = d.bagPresets.any { it.id == p.id }
+        d.copy(bagPresets = if (exists) d.bagPresets.map { if (it.id == p.id) p else it } else d.bagPresets + p)
+    }
+
+    fun deleteBagPreset(id: String) = update { d -> d.copy(bagPresets = d.bagPresets.filterNot { it.id == id }) }
+
+    fun selectBagPreset(id: String) = update { it.copy(lastBagPresetId = id) }
+
+    fun addBagSession(s: BagSession) = update { d -> d.copy(bagSessions = d.bagSessions + s) }
+
+    fun markBagSent(id: String) = update { d -> d.copy(bagSessions = d.bagSessions.map { if (it.id == id) it.copy(sentToHealth = true) else it }) }
+
     fun newId(): String = UUID.randomUUID().toString().take(8)
 
     companion object {

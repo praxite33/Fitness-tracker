@@ -60,6 +60,7 @@ import kotlinx.coroutines.launch
 enum class Tab(val label: String, val icon: ImageVector) {
     Today("Today", Icons.Filled.Home),
     Routines("Routines", Icons.AutoMirrored.Filled.List),
+    Bag("Bag", BagIcon),
     Progress("Progress", Icons.Filled.Star),
     Body("Body", Icons.Filled.Person),
     Watch("Watch", Icons.Filled.Favorite),
@@ -96,7 +97,14 @@ class HealthState(val manager: HealthManager) {
 @Composable
 fun IronFrogApp(repo: Repository, health: HealthManager, showPrivacy: Boolean) {
     val data by repo.data.collectAsState()
-    var tab by remember { mutableStateOf(Tab.Today) }
+    // Open on the Bag tab when the bag timer is already running.
+    var tab by remember {
+        mutableStateOf(
+            if (com.ironfrog.tracker.bag.BagTimer.state.value.phase in listOf(
+                    com.ironfrog.tracker.bag.Phase.Prep, com.ironfrog.tracker.bag.Phase.Round, com.ironfrog.tracker.bag.Phase.Rest,
+                )) Tab.Bag else Tab.Today
+        )
+    }
     var overlay by remember { mutableStateOf<Overlay?>(null) }
     var privacy by remember { mutableStateOf(showPrivacy) }
     val hs = remember { HealthState(health) }
@@ -165,6 +173,7 @@ fun IronFrogApp(repo: Repository, health: HealthManager, showPrivacy: Boolean) {
                         onProfile = { overlay = Overlay.Profile },
                         onConnect = askHealth)
                     Tab.Routines -> RoutinesScreen(repo, data, onEdit = { overlay = Overlay.EditRoutine(it) })
+                    Tab.Bag -> BagScreen(repo, data)
                     Tab.Progress -> ProgressScreen(repo, hs, data)
                     Tab.Body -> BodyScreen(repo, hs, data, onConnect = askHealth)
                     Tab.Watch -> WatchScreen(hs, onConnect = askHealth, onRefresh = { scope.launch { hs.refresh() } })
